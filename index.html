@@ -2483,10 +2483,10 @@ function box(s){const r=s.getBoundingClientRect();if(isFull(s))return{top:r.top,
 function landing(s){if(s.classList.contains('hero'))return 0;const tf=s.querySelector('#travel-film .film-visual');if(tf){const r=fb(s,tf),H=headH(),avail=innerHeight-H;if(r.height<=avail-32)return Math.round(r.top+scrollY-H-(avail-r.height)/2)}const r=s.getBoundingClientRect(),H=headH(),avail=innerHeight-H;if(s.classList.contains('cinematic-chapter'))return r.top+scrollY-H;const b=box(s),ht=b.bottom-b.top;if(ht<=avail-16)return Math.round(b.top+scrollY-H-(avail-ht)/2);return Math.round(b.top+scrollY-H-40)}
 function current(L){const mid=(headH()+innerHeight)/2;let best=0,bd=1e9;L.forEach((s,i)=>{const r=s.getBoundingClientRect();if(r.top<=mid&&r.bottom>=mid){bd=-1;best=i}else if(bd>=0){const d=Math.min(Math.abs(r.top-mid),Math.abs(r.bottom-mid));if(d<bd){bd=d;best=i}}});return best}
 /* animation */
-let raf=0,animEnd=0;const busy=()=>raf!==0;
+let raf=0,animEnd=0,animStart=0;const busy=()=>{if(raf&&performance.now()-animStart>1600){cancelAnimationFrame(raf);raf=0;animEnd=performance.now()}return raf!==0};
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 function stop(){if(raf){cancelAnimationFrame(raf);raf=0;animEnd=performance.now()}}
-function animateTo(y){stop();const max=document.documentElement.scrollHeight-innerHeight;y=Math.max(0,Math.min(max,Math.round(y)));const from=scrollY,d=y-from;if(Math.abs(d)<2)return;const dur=Math.max(520,Math.min(820,420+Math.abs(d)*.3)),t0=performance.now();
+function animateTo(y){stop();const max=document.documentElement.scrollHeight-innerHeight;y=Math.max(0,Math.min(max,Math.round(y)));const from=scrollY,d=y-from;if(Math.abs(d)<2)return;const dur=Math.max(520,Math.min(820,420+Math.abs(d)*.3)),t0=performance.now();animStart=t0;
  const f=now=>{const t=Math.min(1,(now-t0)/dur);scrollTo({top:from+d*ease(t),behavior:'instant'});if(t<1)raf=requestAnimationFrame(f);else{raf=0;animEnd=performance.now()}};raf=requestAnimationFrame(f)}
 const fb=(s,v)=>{const h=s.querySelector('.sec-head'),a=(h||v).getBoundingClientRect(),b=v.getBoundingClientRect();return{top:a.top-24,height:b.bottom-a.top+24}};
 /* a section holding the journey film: never stop with the film cut off, stop with it centred instead */
@@ -2517,7 +2517,16 @@ addEventListener('keydown',e=>{if(blocked(e)||e.altKey)return;const tg=e.target;
  if(e.key==='ArrowDown'||e.key==='PageDown'||(e.key===' '&&!e.shiftKey&&!/^(BUTTON|A)$/.test(tg.tagName)))d=1;else if(e.key==='ArrowUp'||e.key==='PageUp'||(e.key===' '&&e.shiftKey))d=-1;
  if(!d)return;e.preventDefault();if(busy()||e.repeat&&performance.now()-animEnd<150)return;step(d)});
 /* any other way of scrolling (links, scrollbar, touch) cancels our animation */
-['mousedown','touchstart'].forEach(t=>addEventListener(t,stop,{passive:true}));window.__ppt={animateTo,stop,busy};
+addEventListener('mousedown',stop,{passive:true});window.__ppt={animateTo,stop,busy};
+/* touch: one vertical swipe = one step (phones too). Horizontal swipes, pinch and zoomed pages stay native. */
+let ts=null;
+const zoomed=()=>window.visualViewport&&visualViewport.scale>1.05;
+addEventListener('touchstart',e=>{if(e.touches.length!==1||document.fullscreenElement||zoomed()){ts=null;return}const t=e.touches[0];ts={x:t.clientX,y:t.clientY,m:null,el:e.target}},{passive:true});
+addEventListener('touchmove',e=>{if(!ts)return;if(e.touches.length!==1){ts=null;return}const t=e.touches[0],dx=t.clientX-ts.x,dy=t.clientY-ts.y;
+ if(!ts.m){if(Math.abs(dx)<6&&Math.abs(dy)<6){if(e.cancelable)e.preventDefault();return}ts.m=Math.abs(dy)>=Math.abs(dx)?(innerScrollable(ts.el,-dy)?'n':'v'):'h'}
+ if(ts.m==='v'&&e.cancelable)e.preventDefault()},{passive:false});
+addEventListener('touchend',e=>{if(!ts)return;const s0=ts;ts=null;if(s0.m!=='v')return;const t=e.changedTouches[0],dy=t.clientY-s0.y;if(Math.abs(dy)<30||busy())return;step(dy<0?1:-1)},{passive:true});
+addEventListener('touchcancel',()=>{ts=null},{passive:true});
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('a[href^="#"]'))stop()},true);
 })();</script>
 <script>(()=>{/* photo chapters entrance trigger (replays each visit) */
@@ -2535,15 +2544,18 @@ snd.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 vis.appendChild(snd);
 snd.addEventListener('click',e=>{e.stopPropagation();f.muted=false;f.volume=1;snd.hidden=true;if(f.paused)f.play().catch(()=>{})});
 f.addEventListener('volumechange',()=>{snd.hidden=!f.muted||f.hidden});
-let auto=false,advance=false,inView=false,pausedByUs=false;
+let auto=false,advance=false,inView=false,pausedByUs=false,leftAt=0;
+function restart(){pausedByUs=false;auto=true;advance=true;try{f.currentTime=0}catch(_){}f.muted=true;snd.hidden=false;show();f.play().catch(()=>{snd.hidden=true;im.hidden=false;im.style.display='';cv.style.display='';f.hidden=true;auto=false})}
 function show(){im.hidden=true;im.style.display='none';cv.style.display='none';f.hidden=false;tf.classList.remove('ended')}
 function start(){auto=true;advance=true;f.muted=true;f.setAttribute('muted','');snd.hidden=false;
  if(!f.getAttribute('src')){f.preload='auto';f.src='journey-film.mp4';f.load()}
  const go=()=>{if(!inView)return;show();f.play().catch(()=>{snd.hidden=true;im.hidden=false;im.style.display='';cv.style.display='';f.hidden=true;auto=false})};
  if(f.readyState>=3)go();else f.addEventListener('canplay',go,{once:true})}
 const io=new IntersectionObserver(es=>es.forEach(e=>{const r=e.intersectionRatio;
- if(r>=.6){inView=true;if(!auto&&f.paused&&!tf.classList.contains('ended')&&!f.currentTime)start();else if(pausedByUs&&f.paused){pausedByUs=false;f.play().catch(()=>{})}}
- else if(r<.25){inView=false;if(!f.paused){f.pause();pausedByUs=true;advance=false}}}),{threshold:[0,.25,.6]});
+ if(r>=.6){if(inView)return;inView=true;const away=leftAt&&performance.now()-leftAt>15000;
+  if(tf.classList.contains('ended')||f.ended||(away&&f.getAttribute('src')&&f.currentTime>0))restart();
+  else if(!auto&&f.paused&&!f.currentTime)start();else if(pausedByUs&&f.paused){pausedByUs=false;f.play().catch(()=>{})}}
+ else if(r<.25){if(inView)leftAt=performance.now();inView=false;if(!f.paused){f.pause();pausedByUs=true;advance=false}}}),{threshold:[0,.25,.6]});
 io.observe(tf);
 /* any manual navigation while the film plays cancels the auto-advance */
 const cancel=()=>{if(!f.paused)advance=false};
@@ -2565,12 +2577,14 @@ function arm(){clear();if(!inView)return;
 function advance(){clearTimeout(t2);const n=nextBtn();if(stopped||!inView||!n||n.disabled)return;
  const el=bar();el.classList.remove('run');void el.offsetWidth;el.style.setProperty('--d',READ+'ms');el.classList.add('run');
  t2=setTimeout(()=>{if(stopped||!inView)return;const n=nextBtn();if(n&&!n.disabled)n.click()},READ)}
-new IntersectionObserver(es=>es.forEach(e=>{if(e.intersectionRatio>=.55){if(!inView){inView=true;arm()}}else if(e.intersectionRatio<.2&&inView){inView=false;stopped=false;clear()}}),{threshold:[0,.2,.55]}).observe(spread);
+const FILL=e=>e.intersectionRect.height/Math.max(1,Math.min(e.boundingClientRect.height,innerHeight));const TH=[...Array(21)].map((_,i)=>i/20);
+new IntersectionObserver(es=>es.forEach(e=>{const v=FILL(e);if(v>=.55){if(!inView){inView=true;arm()}}else if(v<.2&&inView){inView=false;stopped=false;clear();reset()}}),{threshold:TH}).observe(spread);
+function reset(){try{if(typeof cur!=='undefined'&&cur!==0&&typeof go==='function')go(0);else if(isOpen()&&typeof showExp==='function')showExp('main')}catch(_){}}
 /* a new page was rendered: label first again */
 new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.classList&&n.classList.contains('pg')&&n.classList.contains('l')))){manual=false;arm()}}).observe(spread,{childList:true});
 /* the visitor takes over: no more automatic page turns until they leave and come back */
 const takeOver=e=>{if(!e.isTrusted)return;stopped=true;clearTimeout(t2);clearBar();if(spread.contains(e.target)){manual=true;clearTimeout(t1)}};
-sec.addEventListener('click',takeOver,true);sec.addEventListener('touchstart',takeOver,{capture:true,passive:true});
+sec.addEventListener('click',takeOver,true);let sx0=0,sy0=0;sec.addEventListener('touchstart',e=>{sx0=e.touches[0].clientX;sy0=e.touches[0].clientY},{capture:true,passive:true});sec.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=Math.abs(t.clientX-sx0),dy=Math.abs(t.clientY-sy0);if(dx>30&&dx>dy)takeOver(e)},{capture:true,passive:true});
 sec.addEventListener('keydown',e=>{if(/^Arrow(Left|Right)$/.test(e.key))takeOver(e)},true);
 })();</script>
 <script>(()=>{/* Why Now count-up + Santé clink, replayed on every visit */
@@ -2592,9 +2606,17 @@ let k=0,tm=0,inView=false,stopped=false;
 function bars(on){seq.forEach(x=>x.b.classList.remove('gd-run'));if(on){const b=seq[k].b;void b.offsetWidth;b.style.setProperty('--gd',STEP+'ms');b.classList.add('gd-run')}}
 function show(i){k=i;const {t,b}=seq[k];const y=scrollY;if(t.getAttribute('aria-selected')!=='true')t.click();if(b.getAttribute('aria-pressed')!=='true')b.click();if(Math.abs(scrollY-y)>1)scrollTo({top:y,behavior:'instant'});if(document.activeElement&&sec.contains(document.activeElement))document.activeElement.blur()}
 function tick(){clearTimeout(tm);if(!inView||stopped){bars(false);return}bars(true);tm=setTimeout(()=>{if(!inView||stopped)return;show((k+1)%seq.length);tick()},STEP)}
-new IntersectionObserver(es=>es.forEach(e=>{if(e.intersectionRatio>=.55){if(!inView){inView=true;stopped=false;show(0);tick()}}else if(e.intersectionRatio<.2&&inView){inView=false;clearTimeout(tm);bars(false)}}),{threshold:[0,.2,.55]}).observe(sec);
+const FILL=e=>e.intersectionRect.height/Math.max(1,Math.min(e.boundingClientRect.height,innerHeight));
+new IntersectionObserver(es=>es.forEach(e=>{const v=FILL(e);if(v>=.55){if(!inView){inView=true;stopped=false;show(0);tick()}}else if(v<.2&&inView){inView=false;clearTimeout(tm);bars(false)}}),{threshold:[...Array(21)].map((_,i)=>i/20)}).observe(sec);
 const takeOver=e=>{if(!e.isTrusted)return;stopped=true;clearTimeout(tm);bars(false)};
-sec.addEventListener('click',takeOver,true);sec.addEventListener('touchstart',takeOver,{capture:true,passive:true});
+sec.addEventListener('click',takeOver,true);
 sec.addEventListener('keydown',e=>{if(/^(Arrow|Enter| )/.test(e.key))takeOver(e)},true);
+})();</script>
+<script>(()=>{/* hero film: pause off screen, play again on every return to the top */
+const h=document.getElementById('hero-film'),p=document.getElementById('hero-pause'),top=document.getElementById('top');if(!h||!top||!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+let away=false;new IntersectionObserver(es=>es.forEach(e=>{if(!h.getAttribute('src'))return;
+ if(e.intersectionRatio===0){away=true;if(!h.paused)h.pause()}
+ else if(e.intersectionRatio>=.3&&away){away=false;if(h.paused)h.play().then(()=>{if(p)p.textContent='STOP'}).catch(()=>{if(p)p.textContent='REPLAY'})}}),{threshold:[0,.3]}).observe(top);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!away&&h.getAttribute('src')&&h.paused&&p&&p.textContent==='STOP')h.play().catch(()=>{})});
 })();</script>
 </body></html>
