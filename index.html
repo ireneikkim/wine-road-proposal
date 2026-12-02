@@ -2574,9 +2574,9 @@ function clear(){clearTimeout(t1);clearTimeout(t2);clearBar()}
 function arm(){clear();if(!inView)return;
  if(!manual&&!isOpen())t1=setTimeout(()=>{if(!inView||manual||isOpen())return;const b=spread.querySelector('.pg.l .exp-open');if(b)b.click();advance()},LABEL);
  else advance()}
-function advance(){clearTimeout(t2);const n=nextBtn();if(stopped||!inView||!n||n.disabled)return;
+function advance(){clearTimeout(t2);const n=nextBtn();if(stopped||!inView||!n)return;
  const el=bar();el.classList.remove('run');void el.offsetWidth;el.style.setProperty('--d',READ+'ms');el.classList.add('run');
- t2=setTimeout(()=>{if(stopped||!inView)return;const n=nextBtn();if(n&&!n.disabled)n.click()},READ)}
+ t2=setTimeout(()=>{if(stopped||!inView)return;const n=nextBtn();if(n&&!n.disabled)n.click();else if(typeof go==='function')go(0)},READ)}
 const FILL=e=>e.intersectionRect.height/Math.max(1,Math.min(e.boundingClientRect.height,innerHeight));const TH=[...Array(21)].map((_,i)=>i/20);
 new IntersectionObserver(es=>es.forEach(e=>{const v=FILL(e);if(v>=.55){if(!inView){inView=true;arm()}}else if(v<.2&&inView){inView=false;stopped=false;clear();reset()}}),{threshold:TH}).observe(spread);
 function reset(){try{if(typeof cur!=='undefined'&&cur!==0&&typeof go==='function')go(0);else if(isOpen()&&typeof showExp==='function')showExp('main')}catch(_){}}
